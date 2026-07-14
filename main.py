@@ -3,7 +3,7 @@ import os,re
 import customtkinter as ctk
 from tkinter import filedialog
 
-ctk.set_appearance_mode("dark")
+ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("blue")
 project_root = os.path.dirname(os.path.abspath(__file__))
 print(project_root)
@@ -228,7 +228,7 @@ class App(ctk.CTk):
         def check_min_weight(event=None):
             min_val = int(min_weight_entry.get()) if min_weight_entry.get() else 1
             max_val = int(max_weight_entry.get()) if max_weight_entry.get() else 10
-            if min_val >= max_val:
+            if min_val > max_val:
                 min_weight_entry.configure(border_color="red")
                 max_weight_entry.configure(border_color="red")
             else:
@@ -238,7 +238,7 @@ class App(ctk.CTk):
         def check_max_weight(event=None):
             min_val = int(min_weight_entry.get()) if min_weight_entry.get() else 1
             max_val = int(max_weight_entry.get()) if max_weight_entry.get() else 10
-            if max_val <= min_val:
+            if max_val < min_val:
                 max_weight_entry.configure(border_color="red")
                 min_weight_entry.configure(border_color="red")
             else:
@@ -248,7 +248,7 @@ class App(ctk.CTk):
         def check_min_value(event=None):
             min_val = int(min_value_entry.get()) if min_value_entry.get() else 1
             max_val = int(max_value_entry.get()) if max_value_entry.get() else 100
-            if min_val >= max_val:
+            if min_val > max_val:
                 min_value_entry.configure(border_color="red")
                 max_value_entry.configure(border_color="red")
             else:
@@ -258,7 +258,7 @@ class App(ctk.CTk):
         def check_max_value(event=None):
             min_val = int(min_value_entry.get()) if min_value_entry.get() else 1
             max_val = int(max_value_entry.get()) if max_value_entry.get() else 100
-            if max_val <= min_val:
+            if max_val < min_val:
                 max_value_entry.configure(border_color="red")
                 min_value_entry.configure(border_color="red")
             else:
@@ -288,28 +288,13 @@ class App(ctk.CTk):
             validatecommand=(seed_entry.register(validate_seed), "%P")
         )
 
-        correlation_label = ctk.CTkLabel(fields_frame, text="Корреляция (от -1 до 1):", anchor="w")
+        correlation_label = ctk.CTkLabel(fields_frame, text="Корреляция: 0.00", anchor="w")
         correlation_label.grid(row=8, column=1, pady=(0, 3), sticky="w")
-        correlation_entry = ctk.CTkEntry(fields_frame, placeholder_text="0.0")
-        correlation_entry.grid(row=9, column=1, pady=(0, 10), sticky="ew")
-
-        def fix_correlation(event=None):
-            text = correlation_entry.get()
-            text = text.replace(",", ".")
-            correlation_entry.delete(0, "end")
-            correlation_entry.insert(0, text)
-
-            if text and text not in ["-", ".", "-."]:
-                try:
-                    val = float(text)
-                    if val < -1 or val > 1:
-                        correlation_entry.configure(border_color="red")
-                    else:
-                        correlation_entry.configure(border_color="")
-                except ValueError:
-                    correlation_entry.configure(border_color="red")
-
-        correlation_entry.bind("<KeyRelease>", fix_correlation)
+        correlation_slider = ctk.CTkSlider(fields_frame, from_=-1.0, to=1.0, number_of_steps=201,
+                                        command=lambda v: correlation_label.configure(
+                                            text=f"Корреляция: {v:.2f}"))
+        correlation_slider.grid(row=9, column=1, pady=(0, 10), sticky="ew")
+        correlation_slider.set(0)
 
         fields = {
             'folder': folder_entry,
@@ -322,7 +307,7 @@ class App(ctk.CTk):
             'min_value': min_value_entry,
             'max_value': max_value_entry,
             'seed': seed_entry,
-            'correlation': correlation_entry
+            'correlation': correlation_slider
         }
 
         # Привязываем команду к кнопке генерации
@@ -340,31 +325,7 @@ class App(ctk.CTk):
 
         if has_errors:
             # Показываем попап
-            popup = ctk.CTkToplevel(self)
-            popup.title("Ошибка")
-            popup.geometry("300x150")
-            popup.transient(self)
-            popup.grab_set()
-
-            popup.update_idletasks()
-            x = (popup.winfo_screenwidth() - 300) // 2
-            y = (popup.winfo_screenheight() - 150) // 2
-            popup.geometry(f"+{x}+{y}")
-
-            label = ctk.CTkLabel(
-                popup,
-                text="Некорректные данные!\nПроверьте поля с красной обводкой.",
-                font=ctk.CTkFont(size=14)
-            )
-            label.pack(padx=20, pady=20, fill="both", expand=True)
-
-            ok_btn = ctk.CTkButton(
-                popup,
-                text="OK",
-                width=80,
-                command=popup.destroy
-            )
-            ok_btn.pack(pady=10)
+            self.err_popup("Некорректные данные!\nПроверьте поля с красной обводкой,\n минимум не может быть больше максимума.")
         else:
             n = int(fields['n'].get()) if fields['n'].get() else 10
             min_w = int(fields['min_weight'].get()) if fields['min_weight'].get() else 1
@@ -372,7 +333,7 @@ class App(ctk.CTk):
             min_v = int(fields['min_value'].get()) if fields['min_value'].get() else 1
             max_v = int(fields['max_value'].get()) if fields['max_value'].get() else 100
             seed = int(fields['seed'].get()) if fields['seed'].get() else 42
-            corr = float(fields['correlation'].get().replace(',', '.')) if fields['correlation'].get() else 0.0
+            corr = fields['correlation'].get()
             capacity = fields['capacity'].get()
 
             file = os.path.join(
@@ -497,7 +458,7 @@ class App(ctk.CTk):
                         border_color="#FF4444",
                         border_width=2
                     )
-                    print(f"Ошибка загрузки файла: {e}")
+                    self.err_popup(f"Ошибка загрузки файла:\n {e}")
 
         file_btn_load = ctk.CTkButton(
             right_part,
@@ -552,7 +513,7 @@ class App(ctk.CTk):
                     solve['resource'] = {}
 
             except Exception as e:
-                print(f"Ошибка: {e}")
+                self.err_popup(f"Ошибка: {e}")
                 solve['status'] = False
                 solve['resource'] = {}
             update_right_display_data()
@@ -616,7 +577,7 @@ class App(ctk.CTk):
                 label.pack(fill="both", expand=True, padx=10, pady=10)
 
             except Exception as e:
-                print(f"Ошибка: {e}")
+                self.err_popup(f"Ошибка: {e}")
 
         def update_right_display_data():
             """Показывает результаты решения задачи о рюкзаке в правой панели"""
@@ -685,7 +646,7 @@ class App(ctk.CTk):
                 label.pack(fill="both", padx=10, pady=10, anchor="n")
 
             except Exception as e:
-                print(f"Ошибка в update_right_display_data: {e}")
+                self.err_popup(f"Ошибка в update_right_display_data: {e}")
                 # Показываем сообщение об ошибке
                 for widget in right_frame.winfo_children():
                     widget.destroy()
@@ -763,6 +724,33 @@ class App(ctk.CTk):
                 button.after(2000, lambda: button.configure(
                     fg_color=("#3B8ED0" if ctk.get_appearance_mode() == "Light" else "#1F6AA5")))
                 return False
+
+    def err_popup(self, message):
+        popup = ctk.CTkToplevel(self)
+        popup.title("Ошибка")
+        popup.geometry("450x150")
+        popup.transient(self)
+        popup.grab_set()
+
+        popup.update_idletasks()
+        x = (popup.winfo_screenwidth() - 300) // 2
+        y = (popup.winfo_screenheight() - 150) // 2
+        popup.geometry(f"+{x}+{y}")
+
+        label = ctk.CTkLabel(
+            popup,
+            text=message,
+            font=ctk.CTkFont(size=14)
+        )
+        label.pack(padx=20, pady=20, fill="both", expand=True)
+
+        ok_btn = ctk.CTkButton(
+            popup,
+            text="OK",
+            width=80,
+            command=popup.destroy
+        )
+        ok_btn.pack(pady=10)
 
 if __name__ == "__main__":
     app = App()
